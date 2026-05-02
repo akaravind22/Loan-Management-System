@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Login - Loan Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f8f9fa; height: 100vh; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 20px 0; }
+        .login-card { width: 100%; max-width: 500px; padding: 40px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); background: white; margin: auto; }
+        .btn-login { background: #27ae60; color: white; border-radius: 8px; padding: 10px; font-weight: bold; }
+        .btn-login:hover { background: #1e8449; color: white; }
+        .toggle-link { color: #27ae60; cursor: pointer; text-decoration: underline; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="login-card">
+    <!-- Login View -->
+    <div id="login-view">
+        <div class="text-center mb-4">
+            <h2 class="fw-bold">👥 Customer Login</h2>
+            <p class="text-muted">Access your loan account</p>
+        </div>
+        <div id="login-alert"></div>
+        <div class="mb-3">
+            <label for="username" class="form-label">Customer ID</label>
+            <input type="text" class="form-control" id="username" placeholder="e.g. USR00001">
+        </div>
+        <div class="mb-4">
+            <label for="password" class="form-label">Password</label>
+            <input type="password" class="form-control" id="password" placeholder="••••••••">
+        </div>
+        <button class="btn btn-login w-100" onclick="performLogin()">Login</button>
+        <p class="text-center mt-3 small">Don't have an account? <span class="toggle-link" onclick="toggleView()">Sign Up</span></p>
+    </div>
+
+    <!-- Register View -->
+    <div id="register-view" class="hidden">
+        <div class="text-center mb-4">
+            <h2 class="fw-bold">📝 Customer Registration</h2>
+            <p class="text-muted">Create a new account</p>
+        </div>
+        <div id="register-alert"></div>
+        <div class="row g-3">
+            <div class="col-md-12"><label class="form-label">Full Name</label><input id="r-name" class="form-control" placeholder="John Doe"></div>
+            <div class="col-md-12"><label class="form-label">Email</label><input id="r-email" class="form-control" placeholder="john@example.com"></div>
+            <div class="col-md-6"><label class="form-label">Annual Income (₹)</label><input id="r-income" type="number" class="form-control" placeholder="500000"></div>
+            <div class="col-md-6"><label class="form-label">Credit Score</label><input id="r-credit" type="number" class="form-control" placeholder="300-900"></div>
+            <div class="col-md-6"><label class="form-label">Existing Debt (₹)</label><input id="r-debt" type="number" class="form-control" value="0"></div>
+            <div class="col-md-6">
+                <label class="form-label">Employment</label>
+                <select id="r-status" class="form-select">
+                    <option value="Employed">Employed</option>
+                    <option value="Self-Employed">Self-Employed</option>
+                    <option value="Unemployed">Unemployed</option>
+                </select>
+            </div>
+            <div class="col-md-6"><label class="form-label">Company</label><input id="r-company" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label">Department</label><input id="r-dept" class="form-control" placeholder="e.g. IT"></div>
+            <div class="col-md-6"><label class="form-label">Job Role</label><input id="r-role" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label">Experience (Years)</label><input id="r-exp" type="number" class="form-control"></div>
+        </div>
+        <button class="btn btn-login w-100 mt-4" onclick="performRegister()">Register</button>
+        <p class="text-center mt-3 small">Already have an account? <span class="toggle-link" onclick="toggleView()">Login</span></p>
+    </div>
+
+    <div class="text-center mt-3">
+        <a href="index.html" class="text-decoration-none small text-muted">← Back to Role Selection</a>
+    </div>
+</div>
+
+<script>
+    const API = 'http://localhost:8082/api';
+
+    function toggleView() {
+        document.getElementById('login-view').classList.toggle('hidden');
+        document.getElementById('register-view').classList.toggle('hidden');
+    }
+
+    async function performLogin() {
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+
+        if (!username || !password) {
+            showAlert('login-alert', 'Please fill in all fields', 'danger');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                if (data.role !== 'CUSTOMER') {
+                    showAlert('login-alert', 'Unauthorized role access', 'danger');
+                    return;
+                }
+                localStorage.setItem('loan_user', JSON.stringify(data));
+                window.location.href = 'customer-dashboard.html';
+            } else {
+                showAlert('login-alert', data.message || 'Invalid username or password', 'danger');
+            }
+        } catch (error) {
+            showAlert('login-alert', 'Server connection error', 'danger');
+        }
+    }
+
+    async function performRegister() {
+        const val = (id) => document.getElementById(id).value;
+        const body = {
+            name: val('r-name'),
+            email: val('r-email'),
+            annualIncome: +val('r-income'),
+            creditScore: +val('r-credit'),
+            existingDebts: +val('r-debt'),
+            employmentStatus: val('r-status'),
+            companyName: val('r-company'),
+            jobDepartment: val('r-dept'),
+            jobRole: val('r-role'),
+            yearsAtCompany: +val('r-exp'),
+            registrationDate: ''
+        };
+
+        if (!body.name || !body.email) {
+            showAlert('register-alert', 'Name and Email are required', 'danger');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API}/users/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showAlert('register-alert', `Successfully Registered! Your Customer ID is: <strong>${data.userId}</strong>. Please use this to login with password '123456'.`, 'success');
+                setTimeout(() => {
+                    document.getElementById('username').value = data.userId;
+                    toggleView();
+                }, 5000);
+            } else {
+                showAlert('register-alert', data.message || 'Registration failed', 'danger');
+            }
+        } catch (error) {
+            showAlert('register-alert', 'Server connection error', 'danger');
+        }
+    }
+
+    function showAlert(id, msg, type) {
+        document.getElementById(id).innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                ${msg}
+            </div>`;
+    }
+</script>
+
+</body>
+</html>
